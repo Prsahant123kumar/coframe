@@ -1,13 +1,45 @@
 import { create } from 'zustand';
 import { createElement, type DesignElement, type ElementType } from './elements';
 
+type Elements = Record<string, DesignElement>;
+type ReorderMode = 'forward' | 'backward' | 'front' | 'back';
+
+const inOrder = (elements: Elements) => Object.values(elements).sort((a, b) => a.z - b.z);
+
+// Moves one element within the stack, then renumbers z as 0, 1, 2, ...
+// Only elements whose number actually changed are replaced.
+function reorder(elements: Elements, id: string, mode: ReorderMode): Elements {
+  const list = inOrder(elements);
+  const from = list.findIndex((e) => e.id === id);
+  if (from < 0) return elements;
+
+  const [item] = list.splice(from, 1);
+  const last = list.length; // length after removing the item
+  const to =
+    mode === 'forward' ? Math.min(from + 1, last) :
+    mode === 'backward' ? Math.max(from - 1, 0) :
+    mode === 'front' ? last : 0;
+  list.splice(to, 0, item);
+
+  const next = { ...elements };
+  list.forEach((e, index) => {
+    if (e.z !== index) next[e.id] = { ...next[e.id], z: index };
+  });
+  return next;
+}
+
 // The design content. The rest of the editor only talks to these functions.
 // In Milestone 4 the same functions write to a Yjs document instead.
 interface ElementsState {
-  elements: Record<string, DesignElement>;
+  elements: Elements;
   add: (type: ElementType) => string;
   update: (id: string, patch: Partial<Omit<DesignElement, 'id'>>) => void;
   remove: (id: string) => void;
+  duplicate: (id: string) => string | null;
+  bringForward: (id: string) => void;
+  sendBackward: (id: string) => void;
+  bringToFront: (id: string) => void;
+  sendToBack: (id: string) => void;
   reset: () => void;
 }
 
@@ -35,6 +67,21 @@ export const useElements = create<ElementsState>((set, get) => ({
       delete next[id];
       return { elements: next };
     }),
+
+  // A copy of the element, nudged down and right, on top of everything.
+  duplicate: (id) => {
+    const source = get().elements[id];
+    if (!source) return null;
+    const top = Math.max(...Object.values(get().elements).map((e) => e.z));
+    const copy: DesignElement = { ...source, id: crypto.randomUUID(), x: source.x + 32, y: source.y + 32, z: top + 1 };
+    set((s) => ({ elements: { ...s.elements, [copy.id]: copy } }));
+    return copy.id;
+  },
+
+  bringForward: (id) => set((s) => ({ elements: reorder(s.elements, id, 'forward') })),
+  sendBackward: (id) => set((s) => ({ elements: reorder(s.elements, id, 'backward') })),
+  bringToFront: (id) => set((s) => ({ elements: reorder(s.elements, id, 'front') })),
+  sendToBack: (id) => set((s) => ({ elements: reorder(s.elements, id, 'back') })),
 
   reset: () => set({ elements: {} }),
 }));

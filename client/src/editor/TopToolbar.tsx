@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Design } from '../api/documents';
 import { useAuth } from '../store/auth';
+import { useEditorUi } from './useEditorUi';
 
-function IconButton({ label, children }: { label: string; children: ReactNode }) {
+// A button with no onClick is a placeholder for a later step.
+function IconButton({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
+  const off = !onClick;
   return (
     <button
       type="button"
-      disabled
-      title={`${label} (coming soon)`}
+      disabled={off}
+      onClick={onClick}
+      title={off ? `${label} (coming soon)` : label}
       aria-label={label}
       className="grid size-9 place-items-center rounded-lg text-muted enabled:hover:bg-bg enabled:hover:text-ink disabled:opacity-40"
     >
@@ -20,6 +24,11 @@ function IconButton({ label, children }: { label: string; children: ReactNode })
 
 export function TopToolbar({ design }: { design: Design }) {
   const user = useAuth((s) => s.user);
+  const zoom = useEditorUi((s) => s.zoom);
+  const baseScale = useEditorUi((s) => s.baseScale);
+  const zoomBy = useEditorUi((s) => s.zoomBy);
+  const resetView = useEditorUi((s) => s.resetView);
+  const percent = Math.round(baseScale * zoom * 100);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
@@ -30,23 +39,25 @@ export function TopToolbar({ design }: { design: Design }) {
       >
         <ArrowLeft size={18} />
       </Link>
-
       <h1 className="max-w-[18rem] truncate font-display text-base font-medium">{design.title}</h1>
       <span className="rounded-md bg-bg px-2 py-0.5 text-xs text-muted">{design.role}</span>
-
       <div className="ml-4 flex items-center gap-1">
         <IconButton label="Undo"><Undo2 size={18} /></IconButton>
         <IconButton label="Redo"><Redo2 size={18} /></IconButton>
       </div>
-
       <div className="mx-auto flex items-center gap-1">
-        <IconButton label="Zoom out"><ZoomOut size={18} /></IconButton>
-        <span className="w-12 text-center text-sm text-muted">100%</span>
-        <IconButton label="Zoom in"><ZoomIn size={18} /></IconButton>
+        <IconButton label="Zoom out" onClick={() => zoomBy(1 / 1.25)}><ZoomOut size={18} /></IconButton>
+        <button
+          type="button"
+          onClick={resetView}
+          title="Fit to screen"
+          className="w-14 rounded-md py-1 text-center text-sm text-muted hover:bg-bg hover:text-ink"
+        >
+          {percent}%
+        </button>
+        <IconButton label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomIn size={18} /></IconButton>
       </div>
-
       <span className="text-sm text-muted">Not saved yet</span>
-
       <span
         className="grid size-8 place-items-center rounded-full text-sm font-semibold text-white"
         style={{ background: user?.color }}
@@ -55,7 +66,6 @@ export function TopToolbar({ design }: { design: Design }) {
       >
         {user?.name.charAt(0).toUpperCase()}
       </span>
-
       <IconButton label="Download"><Download size={18} /></IconButton>
       <button
         type="button"

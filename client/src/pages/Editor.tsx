@@ -20,6 +20,7 @@ export default function Editor() {
   useEffect(() => {
   useElements.getState().reset();
   useEditorUi.getState().select(null);
+  useEditorUi.getState().resetView();
 }, [id]);
   if (error || !design) {
     return (

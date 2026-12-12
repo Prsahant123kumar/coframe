@@ -1,37 +1,57 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Ellipse, Layer, Rect, Stage, Text, Transformer } from 'react-konva';
 import type { DesignElement } from './elements';
 import { PAGE_SIZE } from './page';
-import { useEditorUi } from './useEditorUi';
+import { MAX_ZOOM, MIN_ZOOM, useEditorUi } from './useEditorUi';
 import { useElementSize } from './useElementSize';
 import { useElements } from './useElements';
 
 const PADDING = 48;
 const MIN_SIZE = 20;
 
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]');
+
 export function CanvasStage() {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const elements = useElements((s) => s.elements);
   const update = useElements((s) => s.update);
   const remove = useElements((s) => s.remove);
+  const duplicate = useElements((s) => s.duplicate);
+  const bringForward = useElements((s) => s.bringForward);
+  const sendBackward = useElements((s) => s.sendBackward);
+
   const selectedId = useEditorUi((s) => s.selectedId);
   const select = useEditorUi((s) => s.select);
+  const zoom = useEditorUi((s) => s.zoom);
+  const pan = useEditorUi((s) => s.pan);
+  const setView = useEditorUi((s) => s.setView);
+  const setBaseScale = useEditorUi((s) => s.setBaseScale);
 
+  const [spaceDown, setSpaceDown] = useState(false);
   const layerRef = useRef<Konva.Layer>(null);
   const trRef = useRef<Konva.Transformer>(null);
 
   // Draw from the bottom layer to the top.
   const sorted = useMemo(() => Object.values(elements).sort((a, b) => a.z - b.z), [elements]);
 
-  // Start with the whole page visible and centred in the workspace.
-  const scale = Math.min(
+  // The scale that fits the whole page, then the user's zoom on top of it.
+  const baseScale = Math.min(
     (size.width - PADDING * 2) / PAGE_SIZE.width,
     (size.height - PADDING * 2) / PAGE_SIZE.height,
   );
-  const x = (size.width - PAGE_SIZE.width * scale) / 2;
-  const y = (size.height - PAGE_SIZE.height * scale) / 2;
+  const scale = baseScale * zoom;
+  const centerX = (size.width - PAGE_SIZE.width * scale) / 2;
+  const centerY = (size.height - PAGE_SIZE.height * scale) / 2;
+  const x = centerX + pan.x;
+  const y = centerY + pan.y;
+
+  // Tell the toolbar the fit scale, so it can show a real percentage.
+  useEffect(() => {
+    if (baseScale > 0 && Number.isFinite(baseScale)) setBaseScale(baseScale);
+  }, [baseScale, setBaseScale]);
 
   // Attach the resize/rotate handles to the selected shape.
   useEffect(() => {
@@ -43,19 +63,78 @@ export function CanvasStage() {
     tr.getLayer()?.batchDraw();
   }, [selectedId, sorted, size.width]);
 
-  // Keyboard: Escape deselects, Delete or Backspace removes the selected element.
+  // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+      if (isTyping(e.target)) return;
       if (e.key === 'Escape') select(null);
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+      if (!selectedId) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
         remove(selectedId);
         select(null);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        e.preventDefault(); // the browser would bookmark the page
+        const id = duplicate(selectedId);
+        if (id) select(id);
+      } else if (e.key === ']') {
+        bringForward(selectedId);
+      } else if (e.key === '[') {
+        sendBackward(selectedId);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, remove, select]);
+  }, [selectedId, remove, select, duplicate, bringForward, sendBackward]);
+
+  // Hold Space to pan by dragging.
+  useEffect(() => {
+    function down(e: KeyboardEvent) {
+      if (e.code !== 'Space' || isTyping(e.target)) return;
+      e.preventDefault();
+      setSpaceDown(true);
+    }
+    function up(e: KeyboardEvent) {
+      if (e.code === 'Space') setSpaceDown(false);
+    }
+    const release = () => setSpaceDown(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
+
+  // Wheel: Ctrl/Cmd + wheel (or a trackpad pinch) zooms at the pointer,
+  // a plain wheel or two-finger scroll pans.
+  function onWheel(e: KonvaEventObject<WheelEvent>) {
+    e.evt.preventDefault();
+    if (e.evt.ctrlKey || e.evt.metaKey) {
+      const pointer = e.target.getStage()?.getPointerPosition();
+      if (!pointer) return;
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.evt.deltaY * 0.003)));
+      const nextScale = baseScale * nextZoom;
+      // The page point under the cursor must stay under the cursor.
+      const pageX = (pointer.x - x) / scale;
+      const pageY = (pointer.y - y) / scale;
+      const nextX = pointer.x - pageX * nextScale;
+      const nextY = pointer.y - pageY * nextScale;
+      setView(nextZoom, {
+        x: nextX - (size.width - PAGE_SIZE.width * nextScale) / 2,
+        y: nextY - (size.height - PAGE_SIZE.height * nextScale) / 2,
+      });
+    } else {
+      setView(zoom, { x: pan.x - e.evt.deltaX, y: pan.y - e.evt.deltaY });
+    }
+  }
+
+  // After the whole stage is dragged (Space + drag), remember the new pan.
+  function onStageDragEnd(e: KonvaEventObject<Event>) {
+    if (e.target !== e.target.getStage()) return; // ignore drags of shapes bubbling up
+    setView(zoom, { x: e.target.x() - centerX, y: e.target.y() - centerY });
+  }
 
   // Clicking empty space (outside or on the blank page) deselects.
   function onStagePointerDown(e: KonvaEventObject<Event>) {
@@ -94,7 +173,7 @@ export function CanvasStage() {
     y: el.y + el.height / 2,
     rotation: el.rotation,
     opacity: el.opacity,
-    draggable: true,
+    draggable: !spaceDown,
     onMouseDown: () => select(el.id),
     onTouchStart: () => select(el.id),
     onDragEnd: (e: KonvaEventObject<Event>) => onDragEnd(e, el),
@@ -102,8 +181,12 @@ export function CanvasStage() {
   });
 
   return (
-    <div ref={ref} className="relative min-w-0 flex-1 overflow-hidden bg-bg">
-      {size.width > 0 && scale > 0 && (
+    <div
+      ref={ref}
+      className="relative min-w-0 flex-1 overflow-hidden bg-bg"
+      style={{ cursor: spaceDown ? 'grab' : 'default' }}
+    >
+      {size.width > 0 && baseScale > 0 && (
         <Stage
           width={size.width}
           height={size.height}
@@ -111,6 +194,9 @@ export function CanvasStage() {
           y={y}
           scaleX={scale}
           scaleY={scale}
+          draggable={spaceDown}
+          onWheel={onWheel}
+          onDragEnd={onStageDragEnd}
           onMouseDown={onStagePointerDown}
           onTouchStart={onStagePointerDown}
         >
