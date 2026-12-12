@@ -204,7 +204,7 @@ export function RightPanel() {
         // key= makes React start fresh fields whenever you select a different element.
         <div key={selected.id}>
           <h2 className="font-display text-lg font-medium">
-            {selected.type === 'rect' ? 'Rectangle' : selected.type === 'ellipse' ? 'Circle' : 'Text'}
+            {{ rect: 'Rectangle', ellipse: 'Circle', text: 'Text', image: 'Image' }[selected.type]}
           </h2>
           <p className="mt-1 text-sm text-muted">
             Layer {layerNumber} of {layerCount}
@@ -237,11 +237,13 @@ export function RightPanel() {
           </Section>
 
           <Section title="Appearance">
-            <ColorField
-              label={selected.type === 'text' ? 'Text colour' : 'Fill'}
-              value={selected.fill}
-              onChange={(fill) => update(selected.id, { fill })}
-            />
+            {selected.type !== 'image' && (
+              <ColorField
+                label={selected.type === 'text' ? 'Text colour' : 'Fill'}
+                value={selected.fill}
+                onChange={(fill) => update(selected.id, { fill })}
+              />
+            )}
             <div>
               <label htmlFor="opacity" className="mb-1 flex justify-between text-xs text-muted">
                 <span>Opacity</span>

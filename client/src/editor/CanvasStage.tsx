@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type Konva from 'konva';
+import { Ellipse, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
+import { useImages } from './imageCache';
+import { registerStage } from './stageRegistry';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Ellipse, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
 import type { DesignElement } from './elements';
 import { PAGE_SIZE } from './page';
 import { NO_GUIDES, boundsOf, sameGuides, snapToGuides, type Guides } from './snapping';
@@ -40,6 +42,10 @@ export function CanvasStage() {
 
   // Draw from the bottom layer to the top.
   const sorted = useMemo(() => Object.values(elements).sort((a, b) => a.z - b.z), [elements]);
+    // Make sure every image on the page is loaded; the canvas redraws as they arrive.
+  const imageSrcs = useMemo(() => sorted.filter((e) => e.type === 'image').map((e) => e.src), [sorted]);
+  const images = useImages(imageSrcs);
+  const selectedType = selectedId ? elements[selectedId]?.type : undefined;
 
   // The scale that fits the whole page, then the user's zoom on top of it.
   const baseScale = Math.min(
@@ -56,7 +62,10 @@ export function CanvasStage() {
   useEffect(() => {
     if (baseScale > 0 && Number.isFinite(baseScale)) setBaseScale(baseScale);
   }, [baseScale, setBaseScale]);
-
+  // Redraw the text once the Figtree font has finished loading.
+  useEffect(() => {
+    document.fonts.load('700 80px Figtree').then(() => layerRef.current?.batchDraw());
+  }, []);
   // Attach the resize/rotate handles to the selected shape.
   useEffect(() => {
     const layer = layerRef.current;
@@ -142,6 +151,7 @@ export function CanvasStage() {
 
   // Clicking empty space (outside or on the blank page) deselects.
   function onStagePointerDown(e: KonvaEventObject<Event>) {
+    (document.activeElement as HTMLElement | null)?.blur();
     if (e.target === e.target.getStage() || e.target.name() === 'page') select(null);
   }
 
@@ -217,6 +227,7 @@ export function CanvasStage() {
     >
       {size.width > 0 && baseScale > 0 && (
         <Stage
+          ref={registerStage}
           width={size.width}
           height={size.height}
           x={x}
@@ -265,6 +276,32 @@ export function CanvasStage() {
                   />
                 );
               }
+              if (el.type === 'image') {
+                const img = images.get(el.src);
+                // Until the picture has loaded (or if it failed), show a grey box
+                // so the element can still be selected and moved.
+                return img ? (
+                  <KonvaImage
+                    key={el.id}
+                    {...common(el)}
+                    image={img}
+                    width={el.width}
+                    height={el.height}
+                    offsetX={el.width / 2}
+                    offsetY={el.height / 2}
+                  />
+                ) : (
+                  <Rect
+                    key={el.id}
+                    {...common(el)}
+                    width={el.width}
+                    height={el.height}
+                    offsetX={el.width / 2}
+                    offsetY={el.height / 2}
+                    fill="#e9edf3"
+                  />
+                );
+              }
               return (
                 <Text
                   key={el.id}
@@ -285,15 +322,15 @@ export function CanvasStage() {
             <Transformer
               ref={trRef}
               rotateEnabled
-              keepRatio={false}
+              keepRatio={selectedType === 'image'}
               boundBoxFunc={(oldBox, newBox) =>
-                newBox.width < MIN_SIZE || newBox.height < MIN_SIZE ? oldBox : newBox
+                newBox.width < scale*MIN_SIZE || newBox.height < scale*MIN_SIZE ? oldBox : newBox
               }
             />
           </Layer>
 
           {/* Alignment guides: their own layer, so they never catch clicks. */}
-          <Layer listening={false}>
+          <Layer name="guides" listening={false}>
             {guides.x.map((gx) => (
               <Line
                 key={`x${gx}`}

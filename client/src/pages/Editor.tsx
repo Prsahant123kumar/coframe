@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getDesign, type Design } from '../api/documents';
+import { getDesign, renameDesign, type Design } from '../api/documents';
 import { apiError } from '../api/errors';
 import { CanvasStage } from '../editor/CanvasStage';
 import { LeftSidebar } from '../editor/LeftSidebar';
 import { RightPanel } from '../editor/RightPanel';
 import { TopToolbar } from '../editor/TopToolbar';
-import { useElements } from '../editor/useElements';
 import { useEditorUi } from '../editor/useEditorUi';
+import { useElements } from '../editor/useElements';
+
 export default function Editor() {
   const { id } = useParams<{ id: string }>();
   const [design, setDesign] = useState<Design | null>(null);
@@ -17,11 +18,13 @@ export default function Editor() {
     if (!id) return;
     getDesign(id).then(setDesign).catch((e) => setError(apiError(e)));
   }, [id]);
+
   useEffect(() => {
-  useElements.getState().reset();
-  useEditorUi.getState().select(null);
-  useEditorUi.getState().resetView();
-}, [id]);
+    useElements.getState().reset();
+    useEditorUi.getState().select(null);
+    useEditorUi.getState().resetView();
+  }, [id]);
+
   if (error || !design) {
     return (
       <div className="grid min-h-screen place-items-center px-6 text-center">
@@ -41,9 +44,16 @@ export default function Editor() {
     );
   }
 
+  // Saves the new name on the server, then replaces our copy of the design.
+  // If the server refuses, the error goes back to the title box.
+  const onRename = async (title: string) => {
+    const updated = await renameDesign(design.id, title);
+    setDesign(updated);
+  };
+
   return (
     <div className="flex h-screen flex-col">
-      <TopToolbar design={design} />
+      <TopToolbar design={design} onRename={onRename} />
       <div className="flex min-h-0 flex-1">
         <LeftSidebar />
         <CanvasStage />

@@ -2,7 +2,7 @@ import { Circle, Square, Type, type LucideIcon } from 'lucide-react';
 import type { ElementType } from './elements';
 import type { SidebarTab } from './useEditorUi';
 import { useElements } from './useElements';
-
+import { UploadPanel } from './UploadPanel';
 function AddButton({ label, icon: Icon, type }: { label: string; icon: LucideIcon; type: ElementType }) {
   const add = useElements((s) => s.add);
   return (
@@ -34,6 +34,9 @@ export function SidebarPanel({ tab }: { tab: SidebarTab }) {
       </div>
     );
   }
-
+  if (tab === 'uploads') {
+    return <UploadPanel />;
+  }
   return <p className="mt-2 text-sm text-muted">Coming in a later step.</p>;
+  
 }

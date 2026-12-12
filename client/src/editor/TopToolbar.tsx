@@ -1,10 +1,11 @@
-import { ArrowLeft, Download, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { TitleField } from './TitleField';
 import type { Design } from '../api/documents';
 import { useAuth } from '../store/auth';
 import { useEditorUi } from './useEditorUi';
-
+import { ExportMenu } from './ExportMenu';
 // A button with no onClick is a placeholder for a later step.
 function IconButton({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
   const off = !onClick;
@@ -22,7 +23,13 @@ function IconButton({ label, children, onClick }: { label: string; children: Rea
   );
 }
 
-export function TopToolbar({ design }: { design: Design }) {
+export function TopToolbar({
+  design,
+  onRename,
+}: {
+  design: Design;
+  onRename: (title: string) => Promise<void>;
+}) {
   const user = useAuth((s) => s.user);
   const zoom = useEditorUi((s) => s.zoom);
   const baseScale = useEditorUi((s) => s.baseScale);
@@ -39,7 +46,7 @@ export function TopToolbar({ design }: { design: Design }) {
       >
         <ArrowLeft size={18} />
       </Link>
-      <h1 className="max-w-[18rem] truncate font-display text-base font-medium">{design.title}</h1>
+      <TitleField title={design.title} canEdit={design.role !== 'viewer'} onRename={onRename} />
       <span className="rounded-md bg-bg px-2 py-0.5 text-xs text-muted">{design.role}</span>
       <div className="ml-4 flex items-center gap-1">
         <IconButton label="Undo"><Undo2 size={18} /></IconButton>
@@ -66,7 +73,7 @@ export function TopToolbar({ design }: { design: Design }) {
       >
         {user?.name.charAt(0).toUpperCase()}
       </span>
-      <IconButton label="Download"><Download size={18} /></IconButton>
+      <ExportMenu title={design.title} />
       <button
         type="button"
         disabled

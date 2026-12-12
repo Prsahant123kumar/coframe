@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { isProd } from '../config/env';
 import { HttpError } from '../utils/httpError';
@@ -12,6 +13,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof ZodError) {
     const issues = err.issues.map((i) => ({ field: i.path.join('.'), message: i.message }));
     return res.status(400).json({ message: issues[0]?.message ?? 'Invalid request', issues });
+  }
+  if (err instanceof multer.MulterError) {
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    return res.status(tooBig ? 413 : 400).json({ message: tooBig ? 'That image is over 10 MB' : 'Upload failed' });
   }
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message });

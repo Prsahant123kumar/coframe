@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { Asset } from '../models/Asset';
+import { deleteImage } from '../services/storage';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireDocRole } from '../middleware/requireDocRole';
 import { validate } from '../middleware/validate';
@@ -84,9 +86,13 @@ router.delete(
   '/:id',
   requireDocRole('owner'),
   asyncHandler(async (req, res) => {
+    // Remove the design's uploaded image files first.
+    const assets = await Asset.find({ docId: req.params.id });
+    await Promise.all(assets.map((a) => deleteImage(a.key)));
+    await Asset.deleteMany({ docId: req.params.id });
     await Permission.deleteMany({ docId: req.params.id });
     await DocumentModel.findByIdAndDelete(req.params.id);
-    // Milestone 4+: also delete updates, snapshots, versions, comments and assets here.
+    // Milestone 4+: also delete updates, snapshots, versions and comments here.
     res.status(204).end();
   }),
 );

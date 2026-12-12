@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createElement, type DesignElement, type ElementType } from './elements';
+import { IMAGE_MAX_SIDE, createElement, type DesignElement, type ElementType } from './elements';
 
 type Elements = Record<string, DesignElement>;
 type ReorderMode = 'forward' | 'backward' | 'front' | 'back';
@@ -33,6 +33,7 @@ function reorder(elements: Elements, id: string, mode: ReorderMode): Elements {
 interface ElementsState {
   elements: Elements;
   add: (type: ElementType) => string;
+  addImage: (src: string, naturalWidth: number, naturalHeight: number) => string;
   update: (id: string, patch: Partial<Omit<DesignElement, 'id'>>) => void;
   remove: (id: string) => void;
   duplicate: (id: string) => string | null;
@@ -50,6 +51,19 @@ export const useElements = create<ElementsState>((set, get) => ({
     const list = Object.values(get().elements);
     const z = list.length ? Math.max(...list.map((e) => e.z)) + 1 : 0;
     const element = createElement(type, z, list.length);
+    set((s) => ({ elements: { ...s.elements, [element.id]: element } }));
+    return element.id;
+  },
+  // Adds an image, shrunk to fit IMAGE_MAX_SIDE but never enlarged, with its shape kept.
+  addImage: (src, naturalWidth, naturalHeight) => {
+    const list = Object.values(get().elements);
+    const z = list.length ? Math.max(...list.map((e) => e.z)) + 1 : 0;
+    const fit = Math.min(1, IMAGE_MAX_SIDE / Math.max(naturalWidth, naturalHeight));
+    const element = createElement('image', z, list.length, {
+      src,
+      width: Math.max(20, Math.round(naturalWidth * fit)),
+      height: Math.max(20, Math.round(naturalHeight * fit)),
+    });
     set((s) => ({ elements: { ...s.elements, [element.id]: element } }));
     return element.id;
   },
