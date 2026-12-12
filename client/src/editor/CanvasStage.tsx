@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type Konva from 'konva';
+import { starPoints, trianglePoints } from './shapePoints';
 import { Ellipse, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
 import { useImages } from './imageCache';
 import { registerStage } from './stageRegistry';
@@ -276,6 +277,33 @@ export function CanvasStage() {
                   />
                 );
               }
+        if (el.type === 'roundRect') {
+          return (
+            <Rect
+              key={el.id}
+              {...common(el)}
+              width={el.width}
+              height={el.height}
+              offsetX={el.width / 2}
+              offsetY={el.height / 2}
+              cornerRadius={Math.min(el.width, el.height) * 0.2}
+              fill={el.fill}
+            />
+          );
+        }
+        if (el.type === 'triangle' || el.type === 'star') {
+          return (
+            <Line
+              key={el.id}
+              {...common(el)}
+              points={el.type === 'triangle' ? trianglePoints(el.width, el.height) : starPoints(el.width, el.height)}
+              closed
+              offsetX={el.width / 2}
+              offsetY={el.height / 2}
+              fill={el.fill}
+            />
+          );
+        }
               if (el.type === 'image') {
                 const img = images.get(el.src);
                 // Until the picture has loaded (or if it failed), show a grey box

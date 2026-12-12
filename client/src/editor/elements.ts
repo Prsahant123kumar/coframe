@@ -1,6 +1,6 @@
 import { PAGE_SIZE } from './page';
 
-export type ElementType = 'rect' | 'ellipse' | 'text' | 'image';
+export type ElementType = 'rect' | 'roundRect' | 'ellipse' | 'triangle' | 'star' | 'text' | 'image';
 
 // One flat object per element. Every property is a simple value, which maps
 // cleanly onto a Yjs Y.Map in Milestone 4 (one key per property).
@@ -25,7 +25,10 @@ export const IMAGE_MAX_SIDE = 600;
 
 const DEFAULTS: Record<ElementType, { width: number; height: number; fill: string }> = {
   rect: { width: 360, height: 240, fill: '#2f54eb' },
+  roundRect: { width: 360, height: 240, fill: '#7048e8' },
   ellipse: { width: 280, height: 280, fill: '#d6336c' },
+  triangle: { width: 320, height: 280, fill: '#0ca678' },
+  star: { width: 320, height: 304, fill: '#f08c00' },
   text: { width: 800, height: 96, fill: '#15181e' },
   image: { width: 400, height: 400, fill: '#ffffff' },
 };
@@ -59,3 +62,13 @@ export function createElement(
     z,
   };
 }
+// Names shown in the properties panel.
+export const ELEMENT_LABELS: Record<ElementType, string> = {
+  rect: 'Rectangle',
+  roundRect: 'Rounded rectangle',
+  ellipse: 'Circle',
+  triangle: 'Triangle',
+  star: 'Star',
+  text: 'Text',
+  image: 'Image',
+};

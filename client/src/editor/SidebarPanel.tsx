@@ -1,4 +1,4 @@
-import { Circle, Square, Type, type LucideIcon } from 'lucide-react';
+import { Circle, RectangleHorizontal, Square, Star, Triangle, Type, type LucideIcon } from 'lucide-react';
 import type { ElementType } from './elements';
 import type { SidebarTab } from './useEditorUi';
 import { useElements } from './useElements';
@@ -22,7 +22,10 @@ export function SidebarPanel({ tab }: { tab: SidebarTab }) {
     return (
       <div className="mt-4 grid grid-cols-2 gap-3">
         <AddButton label="Rectangle" icon={Square} type="rect" />
+        <AddButton label="Rounded" icon={RectangleHorizontal} type="roundRect" />
         <AddButton label="Circle" icon={Circle} type="ellipse" />
+        <AddButton label="Triangle" icon={Triangle} type="triangle" />
+        <AddButton label="Star" icon={Star} type="star" />
       </div>
     );
   }
