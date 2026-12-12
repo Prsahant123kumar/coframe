@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Ellipse, Layer, Rect, Stage, Text, Transformer } from 'react-konva';
+import { Ellipse, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
 import type { DesignElement } from './elements';
 import { PAGE_SIZE } from './page';
+import { NO_GUIDES, boundsOf, sameGuides, snapToGuides, type Guides } from './snapping';
 import { MAX_ZOOM, MIN_ZOOM, useEditorUi } from './useEditorUi';
 import { useElementSize } from './useElementSize';
 import { useElements } from './useElements';
 
 const PADDING = 48;
 const MIN_SIZE = 20;
+const SNAP_PX = 6; // how close (in screen pixels) before a shape snaps
+const GUIDE_COLOR = '#d6336c';
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]');
@@ -31,6 +34,7 @@ export function CanvasStage() {
   const setBaseScale = useEditorUi((s) => s.setBaseScale);
 
   const [spaceDown, setSpaceDown] = useState(false);
+  const [guides, setGuides] = useState<Guides>(NO_GUIDES);
   const layerRef = useRef<Konva.Layer>(null);
   const trRef = useRef<Konva.Transformer>(null);
 
@@ -141,9 +145,33 @@ export function CanvasStage() {
     if (e.target === e.target.getStage() || e.target.name() === 'page') select(null);
   }
 
+  function clearGuides() {
+    setGuides((prev) => (prev.x.length || prev.y.length ? NO_GUIDES : prev));
+  }
+
+  // While dragging: snap to the page and to the other elements.
+  // Hold Ctrl (Cmd on Mac) to move freely without snapping.
+  function onDragMove(e: KonvaEventObject<Event>, el: DesignElement) {
+    const mouse = e.evt as MouseEvent;
+    if (mouse.ctrlKey || mouse.metaKey) {
+      clearGuides();
+      return;
+    }
+    const node = e.target;
+    const moving = boundsOf(el, node.x(), node.y());
+    const others = Object.values(useElements.getState().elements)
+      .filter((o) => o.id !== el.id)
+      .map((o) => boundsOf(o, o.x + o.width / 2, o.y + o.height / 2));
+
+    const { dx, dy, guides: next } = snapToGuides(moving, others, SNAP_PX / scale);
+    if (dx !== 0 || dy !== 0) node.position({ x: node.x() + dx, y: node.y() + dy });
+    setGuides((prev) => (sameGuides(prev, next) ? prev : next));
+  }
+
   // After a drag, copy the new position into the store.
   // Every shape is positioned by its centre (see below), so subtract half the size.
   function onDragEnd(e: KonvaEventObject<Event>, el: DesignElement) {
+    clearGuides();
     update(el.id, { x: e.target.x() - el.width / 2, y: e.target.y() - el.height / 2 });
   }
 
@@ -176,6 +204,7 @@ export function CanvasStage() {
     draggable: !spaceDown,
     onMouseDown: () => select(el.id),
     onTouchStart: () => select(el.id),
+    onDragMove: (e: KonvaEventObject<Event>) => onDragMove(e, el),
     onDragEnd: (e: KonvaEventObject<Event>) => onDragEnd(e, el),
     onTransformEnd: (e: KonvaEventObject<Event>) => onTransformEnd(e, el),
   });
@@ -261,6 +290,28 @@ export function CanvasStage() {
                 newBox.width < MIN_SIZE || newBox.height < MIN_SIZE ? oldBox : newBox
               }
             />
+          </Layer>
+
+          {/* Alignment guides: their own layer, so they never catch clicks. */}
+          <Layer listening={false}>
+            {guides.x.map((gx) => (
+              <Line
+                key={`x${gx}`}
+                points={[gx, 0, gx, PAGE_SIZE.height]}
+                stroke={GUIDE_COLOR}
+                strokeWidth={1 / scale}
+                dash={[6 / scale, 4 / scale]}
+              />
+            ))}
+            {guides.y.map((gy) => (
+              <Line
+                key={`y${gy}`}
+                points={[0, gy, PAGE_SIZE.width, gy]}
+                stroke={GUIDE_COLOR}
+                strokeWidth={1 / scale}
+                dash={[6 / scale, 4 / scale]}
+              />
+            ))}
           </Layer>
         </Stage>
       )}
