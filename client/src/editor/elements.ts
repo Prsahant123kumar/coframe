@@ -22,7 +22,7 @@ export interface DesignElement {
 const DEFAULTS: Record<ElementType, { width: number; height: number; fill: string }> = {
   rect: { width: 360, height: 240, fill: '#2f54eb' },
   ellipse: { width: 280, height: 280, fill: '#d6336c' },
-  text: { width: 640, height: 120, fill: '#15181e' },
+  text: { width: 800, height: 96, fill: '#15181e' },
 };
 
 // Builds a new element, centred on the page. `nudge` shifts each new element a
@@ -41,7 +41,7 @@ export function createElement(type: ElementType, z: number, nudge: number): Desi
     opacity: 1,
     fill: d.fill,
     text: type === 'text' ? 'Add your text' : '',
-    fontSize: type === 'text' ? 96 : 0,
+    fontSize: type === 'text' ? 80 : 0,
     z,
   };
 }

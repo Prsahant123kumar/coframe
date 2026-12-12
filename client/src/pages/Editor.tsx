@@ -7,6 +7,7 @@ import { LeftSidebar } from '../editor/LeftSidebar';
 import { RightPanel } from '../editor/RightPanel';
 import { TopToolbar } from '../editor/TopToolbar';
 import { useElements } from '../editor/useElements';
+import { useEditorUi } from '../editor/useEditorUi';
 export default function Editor() {
   const { id } = useParams<{ id: string }>();
   const [design, setDesign] = useState<Design | null>(null);
@@ -18,6 +19,7 @@ export default function Editor() {
   }, [id]);
   useEffect(() => {
   useElements.getState().reset();
+  useEditorUi.getState().select(null);
 }, [id]);
   if (error || !design) {
     return (
