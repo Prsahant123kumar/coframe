@@ -13,8 +13,10 @@ interface EditorUiState {
   activeTab: SidebarTab;
   setActiveTab: (tab: SidebarTab) => void;
 
-  selectedId: string | null;
-  select: (id: string | null) => void;
+  selectedIds: string[]; // every selected element, in no particular order
+  select: (id: string | null) => void; // select only this one (null clears)
+  toggleSelect: (id: string) => void; // Shift-click: add or remove one
+  setSelection: (ids: string[]) => void; // replace the whole selection
 
   // View: zoom 1 means "page fits the screen". pan is an offset in screen pixels
   // from the centred position.
@@ -31,8 +33,18 @@ export const useEditorUi = create<EditorUiState>((set) => ({
   activeTab: 'shapes',
   setActiveTab: (activeTab) => set({ activeTab }),
 
-  selectedId: null,
-  select: (selectedId) => set({ selectedId }),
+  selectedIds: [],
+  // Returning the same state means "nothing changed", so no re-render happens.
+  select: (id) =>
+    set((s) => {
+      if (id === null) return s.selectedIds.length ? { selectedIds: [] } : s;
+      return s.selectedIds.length === 1 && s.selectedIds[0] === id ? s : { selectedIds: [id] };
+    }),
+  toggleSelect: (id) =>
+    set((s) => ({
+      selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((x) => x !== id) : [...s.selectedIds, id],
+    })),
+  setSelection: (selectedIds) => set({ selectedIds }),
 
   zoom: 1,
   pan: { x: 0, y: 0 },

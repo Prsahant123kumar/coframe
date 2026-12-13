@@ -174,12 +174,15 @@ function ActionButton({
 }
 
 export function RightPanel() {
-  const selectedId = useEditorUi((s) => s.selectedId);
+  const selectedIds = useEditorUi((s) => s.selectedIds);
   const select = useEditorUi((s) => s.select);
+  const setSelection = useEditorUi((s) => s.setSelection);
   const elements = useElements((s) => s.elements);
-  const { update, remove, duplicate, bringForward, sendBackward, bringToFront, sendToBack } = useElements.getState();
+  const { update, remove, removeMany, duplicate, duplicateMany, bringForward, sendBackward, bringToFront, sendToBack } =
+    useElements.getState();
 
-  const selected = selectedId ? elements[selectedId] : undefined;
+  // The full property fields only make sense for exactly one element.
+  const selected = selectedIds.length === 1 ? elements[selectedIds[0]] : undefined;
   const layerCount = Object.keys(elements).length;
   // Layer 1 is the back of the stack.
   const layerNumber = selected ? Object.values(elements).filter((e) => e.z < selected.z).length + 1 : 0;
@@ -195,13 +198,35 @@ export function RightPanel() {
     remove(selected.id);
     select(null);
   }
+  function onDuplicateMany() {
+    const ids = duplicateMany(selectedIds);
+    if (ids.length) setSelection(ids);
+  }
+
+  function onDeleteMany() {
+    removeMany(selectedIds);
+    select(null);
+  }
 
   return (
     <aside
       className="hidden w-72 shrink-0 overflow-y-auto border-l border-line bg-surface p-4 lg:block"
       aria-label="Properties"
     >
-      {selected ? (
+      {selectedIds.length > 1 ? (
+        <div>
+          <h2 className="font-display text-lg font-medium">{selectedIds.length} elements selected</h2>
+          <p className="mt-1 text-sm text-muted">
+            Drag any of them to move the group. Shift-click to add or remove one.
+          </p>
+          <Section title="Actions">
+            <div className="grid grid-cols-2 gap-2">
+              <ActionButton label="Duplicate" icon={Copy} onClick={onDuplicateMany} />
+              <ActionButton label="Delete" icon={Trash2} onClick={onDeleteMany} danger />
+            </div>
+          </Section>
+        </div>
+      ) : selected ? (
         // key= makes React start fresh fields whenever you select a different element.
         <div key={selected.id}>
           <h2 className="font-display text-lg font-medium">
