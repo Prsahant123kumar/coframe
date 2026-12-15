@@ -177,6 +177,7 @@ export function RightPanel() {
   const selectedIds = useEditorUi((s) => s.selectedIds);
   const select = useEditorUi((s) => s.select);
   const setSelection = useEditorUi((s) => s.setSelection);
+  const canEdit = useEditorUi((s) => s.canEdit);
   const elements = useElements((s) => s.elements);
   const { update, remove, removeMany, duplicate, duplicateMany, bringForward, sendBackward, bringToFront, sendToBack } =
     useElements.getState();
@@ -213,6 +214,12 @@ export function RightPanel() {
       className="hidden w-72 shrink-0 overflow-y-auto border-l border-line bg-surface p-4 lg:block"
       aria-label="Properties"
     >
+      {!canEdit && (
+        <p className="mb-4 rounded-lg bg-bg px-3 py-2 text-sm text-muted">
+          View only. You cannot change this design.
+        </p>
+      )}
+      <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0">
       {selectedIds.length > 1 ? (
         <div>
           <h2 className="font-display text-lg font-medium">{selectedIds.length} elements selected</h2>
@@ -342,6 +349,7 @@ export function RightPanel() {
           <p className="mt-6 text-sm text-muted">Select an element to edit its position, colour and text.</p>
         </>
       )}
+      </fieldset>
     </aside>
   );
 }

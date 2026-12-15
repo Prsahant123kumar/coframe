@@ -16,13 +16,19 @@ export default function Editor() {
 
   useEffect(() => {
     if (!id) return;
-    getDesign(id).then(setDesign).catch((e) => setError(apiError(e)));
+    getDesign(id)
+      .then((d) => {
+        useEditorUi.getState().setCanEdit(d.role !== 'viewer');
+        setDesign(d);
+      })
+      .catch((e) => setError(apiError(e)));
   }, [id]);
 
   useEffect(() => {
     useElements.getState().reset();
     useEditorUi.getState().select(null);
     useEditorUi.getState().resetView();
+    useEditorUi.getState().setCanEdit(false); // unknown role until the design loads
   }, [id]);
 
   if (error || !design) {

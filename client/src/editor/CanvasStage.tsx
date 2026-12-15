@@ -60,7 +60,7 @@ export function CanvasStage() {
   const pan = useEditorUi((s) => s.pan);
   const setView = useEditorUi((s) => s.setView);
   const setBaseScale = useEditorUi((s) => s.setBaseScale);
-
+  const canEdit = useEditorUi((s) => s.canEdit);
   const [spaceDown, setSpaceDown] = useState(false);
   const [guides, setGuides] = useState<Guides>(NO_GUIDES);
   const [marquee, setMarquee] = useState<Rectangle | null>(null);
@@ -105,10 +105,11 @@ export function CanvasStage() {
     const layer = layerRef.current;
     const tr = trRef.current;
     if (!layer || !tr) return;
-    const nodes = layer.find((n: Konva.Node) => selectedIds.includes(n.id()));
+    // Viewers can look at a selection but get no resize or rotate handles.
+    const nodes = canEdit ? layer.find((n: Konva.Node) => selectedIds.includes(n.id())) : [];
     tr.nodes(nodes);
     tr.getLayer()?.batchDraw();
-  }, [selectedIds, sorted, size.width]);
+  }, [selectedIds, sorted, size.width, canEdit]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -121,7 +122,7 @@ export function CanvasStage() {
         setSelection(Object.keys(useElements.getState().elements));
         return;
       }
-      if (selectedIds.length === 0) return;
+      if (selectedIds.length === 0 || !canEdit) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         removeMany(selectedIds);
         select(null);
@@ -137,7 +138,7 @@ export function CanvasStage() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedIds, removeMany, select, setSelection, duplicateMany, bringForward, sendBackward]);
+  }, [selectedIds, canEdit, removeMany, select, setSelection, duplicateMany, bringForward, sendBackward]);
 
   // Hold Space to pan by dragging.
   useEffect(() => {
@@ -300,7 +301,7 @@ export function CanvasStage() {
     y: el.y + el.height / 2,
     rotation: el.rotation,
     opacity: el.opacity,
-    draggable: !spaceDown,
+    draggable: !spaceDown && canEdit,
     onMouseDown: (e: KonvaEventObject<MouseEvent>) => onShapePointerDown(e, el.id),
     onTouchStart: (e: KonvaEventObject<TouchEvent>) => onShapePointerDown(e, el.id),
     onDragMove: (e: KonvaEventObject<Event>) => onDragMove(e, el),

@@ -18,6 +18,8 @@ interface EditorUiState {
   toggleSelect: (id: string) => void; // Shift-click: add or remove one
   setSelection: (ids: string[]) => void; // replace the whole selection
 
+  canEdit: boolean; // false for viewers: the canvas and panels become read-only
+  setCanEdit: (canEdit: boolean) => void;
   // View: zoom 1 means "page fits the screen". pan is an offset in screen pixels
   // from the centred position.
   zoom: number;
@@ -46,6 +48,9 @@ export const useEditorUi = create<EditorUiState>((set) => ({
     })),
   setSelection: (selectedIds) => set({ selectedIds }),
 
+  // Read-only until the design has loaded and we know the person's role.
+  canEdit: false,
+  setCanEdit: (canEdit) => set({ canEdit }),
   zoom: 1,
   pan: { x: 0, y: 0 },
   baseScale: 1,

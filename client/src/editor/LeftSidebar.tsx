@@ -22,7 +22,7 @@ const TABS: { id: SidebarTab; label: string; icon: LucideIcon }[] = [
 ];
 
 export function LeftSidebar() {
-    const { activeTab, setActiveTab } = useEditorUi();
+    const { activeTab, setActiveTab, canEdit } = useEditorUi();
     const active = TABS.find((t) => t.id === activeTab)!;
 
     return (
@@ -45,7 +45,11 @@ export function LeftSidebar() {
 
             <section className="hidden w-64 p-4 md:block" aria-label={active.label}>
                 <h2 className="font-display text-lg font-medium">{active.label}</h2>
-                <SidebarPanel tab={activeTab} />
+                {canEdit ? (
+          <SidebarPanel tab={activeTab} />
+        ) : (
+          <p className="mt-2 text-sm text-muted">View only. You cannot add elements to this design.</p>
+        )}
             </section>
         </aside>
     );
