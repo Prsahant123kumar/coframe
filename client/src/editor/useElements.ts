@@ -1,28 +1,8 @@
 import { create } from 'zustand';
 import { IMAGE_MAX_SIDE, createElement, type DesignElement, type ElementType } from './elements';
+import { keyForMove, keyOnTop, keysOnTop, sortByLayer, type LayerMove } from './layers';
 
 type Elements = Record<string, DesignElement>;
-type ReorderMode = 'forward' | 'backward' | 'front' | 'back';
-
-const inOrder = (elements: Elements) => Object.values(elements).sort((a, b) => a.z - b.z);
-
-function reorder(elements: Elements, id: string, mode: ReorderMode): Elements {
-  const list = inOrder(elements);
-  const from = list.findIndex((e) => e.id === id);
-  if (from < 0) return elements;
-  const [item] = list.splice(from, 1);
-  const last = list.length;
-  const to =
-    mode === 'forward' ? Math.min(from + 1, last) :
-    mode === 'backward' ? Math.max(from - 1, 0) :
-    mode === 'front' ? last : 0;
-  list.splice(to, 0, item);
-  const next = { ...elements };
-  list.forEach((e, index) => {
-    if (e.z !== index) next[e.id] = { ...next[e.id], z: index };
-  });
-  return next;
-}
 
 interface ElementsState {
   elements: Elements;
@@ -40,22 +20,27 @@ interface ElementsState {
   reset: () => void;
 }
 
+// Changes only the moved element's key. Nothing else is touched.
+function moveLayer(elements: Elements, id: string, move: LayerMove): Elements {
+  const zKey = keyForMove(elements, id, move);
+  if (zKey === null) return elements;
+  return { ...elements, [id]: { ...elements[id], zKey } };
+}
+
 export const useElements = create<ElementsState>((set, get) => ({
   elements: {},
 
   add: (type) => {
-    const list = Object.values(get().elements);
-    const z = list.length ? Math.max(...list.map((e) => e.z)) + 1 : 0;
-    const element = createElement(type, z, list.length);
+    const all = get().elements;
+    const element = createElement(type, keyOnTop(all), Object.keys(all).length);
     set((s) => ({ elements: { ...s.elements, [element.id]: element } }));
     return element.id;
   },
 
   addImage: (src, naturalWidth, naturalHeight) => {
-    const list = Object.values(get().elements);
-    const z = list.length ? Math.max(...list.map((e) => e.z)) + 1 : 0;
+    const all = get().elements;
     const fit = Math.min(1, IMAGE_MAX_SIDE / Math.max(naturalWidth, naturalHeight));
-    const element = createElement('image', z, list.length, {
+    const element = createElement('image', keyOnTop(all), Object.keys(all).length, {
       src,
       width: Math.max(20, Math.round(naturalWidth * fit)),
       height: Math.max(20, Math.round(naturalHeight * fit)),
@@ -88,10 +73,16 @@ export const useElements = create<ElementsState>((set, get) => ({
     }),
 
   duplicate: (id) => {
-    const source = get().elements[id];
+    const all = get().elements;
+    const source = all[id];
     if (!source) return null;
-    const top = Math.max(...Object.values(get().elements).map((e) => e.z));
-    const copy: DesignElement = { ...source, id: crypto.randomUUID(), x: source.x + 32, y: source.y + 32, z: top + 1 };
+    const copy: DesignElement = {
+      ...source,
+      id: crypto.randomUUID(),
+      x: source.x + 32,
+      y: source.y + 32,
+      zKey: keyOnTop(all),
+    };
     set((s) => ({ elements: { ...s.elements, [copy.id]: copy } }));
     return copy.id;
   },
@@ -99,21 +90,18 @@ export const useElements = create<ElementsState>((set, get) => ({
   // Copies keep their stacking order relative to each other, all above everything.
   duplicateMany: (ids) => {
     const all = get().elements;
-    const sources = ids
-      .map((id) => all[id])
-      .filter((e): e is DesignElement => Boolean(e))
-      .sort((a, b) => a.z - b.z);
+    const sources = sortByLayer(ids.map((id) => all[id]).filter((e): e is DesignElement => Boolean(e)));
     if (sources.length === 0) return [];
-    let top = Math.max(...Object.values(all).map((e) => e.z));
-    const copies = sources.map((e) => ({ ...e, id: crypto.randomUUID(), x: e.x + 32, y: e.y + 32, z: ++top }));
+    const keys = keysOnTop(all, sources.length);
+    const copies = sources.map((e, i) => ({ ...e, id: crypto.randomUUID(), x: e.x + 32, y: e.y + 32, zKey: keys[i] }));
     set((s) => ({ elements: { ...s.elements, ...Object.fromEntries(copies.map((c) => [c.id, c])) } }));
     return copies.map((c) => c.id);
   },
 
-  bringForward: (id) => set((s) => ({ elements: reorder(s.elements, id, 'forward') })),
-  sendBackward: (id) => set((s) => ({ elements: reorder(s.elements, id, 'backward') })),
-  bringToFront: (id) => set((s) => ({ elements: reorder(s.elements, id, 'front') })),
-  sendToBack: (id) => set((s) => ({ elements: reorder(s.elements, id, 'back') })),
+  bringForward: (id) => set((s) => ({ elements: moveLayer(s.elements, id, 'forward') })),
+  sendBackward: (id) => set((s) => ({ elements: moveLayer(s.elements, id, 'backward') })),
+  bringToFront: (id) => set((s) => ({ elements: moveLayer(s.elements, id, 'front') })),
+  sendToBack: (id) => set((s) => ({ elements: moveLayer(s.elements, id, 'back') })),
 
   reset: () => set({ elements: {} }),
 }));

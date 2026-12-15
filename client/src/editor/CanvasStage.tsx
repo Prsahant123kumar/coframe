@@ -4,6 +4,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { Ellipse, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
 import type { DesignElement } from './elements';
 import { useImages } from './imageCache';
+import { sortByLayer } from './layers';
 import { PAGE_SIZE } from './page';
 import { starPoints, trianglePoints } from './shapePoints';
 import { NO_GUIDES, boundsOf, sameGuides, snapToGuides, type Guides } from './snapping';
@@ -70,7 +71,7 @@ export function CanvasStage() {
   const trRef = useRef<Konva.Transformer>(null);
 
   // Draw from the bottom layer to the top.
-  const sorted = useMemo(() => Object.values(elements).sort((a, b) => a.z - b.z), [elements]);
+  const sorted = useMemo(() => sortByLayer(Object.values(elements)), [elements]);
 
   // Make sure every image on the page is loaded; the canvas redraws as they arrive.
   const imageSrcs = useMemo(() => sorted.filter((e) => e.type === 'image').map((e) => e.src), [sorted]);

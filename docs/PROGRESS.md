@@ -24,6 +24,7 @@ Express 4, MongoDB (Mongoose), JWT, multer, zod. Planned: Yjs, WebSocket (ws).
 - M2: canvas editor (shapes, text, images, transforms, layers, zoom/pan, snapping,
   multi-select)
 - M3: properties panel (partial), export (PNG/JPG/PDF), image upload to the server
+- Layer order as fractional keys, first automated tests (Vitest)
 
 ## Known issues and gaps
 
@@ -32,7 +33,7 @@ Express 4, MongoDB (Mongoose), JWT, multer, zod. Planned: Yjs, WebSocket (ws).
 - The editor does not yet respect viewer vs editor roles
 - Design content is not saved yet (refresh clears it): arrives with Milestone 6
 - Image files of deleted elements stay on disk until the design is deleted
-- No automated tests yet
+- Tests cover layer ordering only
 
 ## Next
 

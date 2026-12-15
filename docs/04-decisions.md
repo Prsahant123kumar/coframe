@@ -47,7 +47,7 @@ Each entry: what was decided, what else was considered, and the trade-off.
 - **Considered:** broadcasting full state, JSON patches, operational transformation.
 - **Trade-off:** a new concept to learn, in return for conflict-free merging, tiny updates and offline support.
 
-## 10. Layer order as fractional keys (planned)
+## 10. Layer order as fractional keys (built)
 - **Chosen:** each element gets a sortable text key; moving one element changes only its key.
 - **Considered:** integer positions that are renumbered.
 - **Trade-off:** a small library, but two people reordering at once cannot conflict.

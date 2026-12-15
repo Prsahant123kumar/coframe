@@ -12,6 +12,7 @@ import { PAGE_SIZE } from './page';
 import { ELEMENT_LABELS } from './elements';
 import { useEditorUi } from './useEditorUi';
 import { useElements } from './useElements';
+import { compareLayers } from './layers';
 
 const MIN_SIZE = 20;
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -186,7 +187,9 @@ export function RightPanel() {
   const selected = selectedIds.length === 1 ? elements[selectedIds[0]] : undefined;
   const layerCount = Object.keys(elements).length;
   // Layer 1 is the back of the stack.
-  const layerNumber = selected ? Object.values(elements).filter((e) => e.z < selected.z).length + 1 : 0;
+  const layerNumber = selected
+    ? Object.values(elements).filter((e) => compareLayers(e, selected) < 0).length + 1
+    : 0;
 
   function onDuplicate() {
     if (!selected) return;

@@ -17,7 +17,7 @@ export interface DesignElement {
   text: string; // only used by text elements
   fontSize: number; // only used by text elements
   src: string; // only used by image elements (a data URL for now)
-  z: number; // layer order: higher draws on top
+  zKey: string; // layer order: a sortable text key, higher draws on top
 }
 
 // A new image is shown at most this big (in page units) on its longest side.
@@ -38,7 +38,7 @@ const DEFAULTS: Record<ElementType, { width: number; height: number; fill: strin
 // size and source through `overrides`.
 export function createElement(
   type: ElementType,
-  z: number,
+  zKey: string,
   nudge: number,
   overrides: Partial<Pick<DesignElement, 'width' | 'height' | 'src'>> = {},
 ): DesignElement {
@@ -59,7 +59,7 @@ export function createElement(
     text: type === 'text' ? 'Add your text' : '',
     fontSize: type === 'text' ? 80 : 0,
     src: overrides.src ?? '',
-    z,
+    zKey,
   };
 }
 // Names shown in the properties panel.
