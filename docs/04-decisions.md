@@ -42,7 +42,7 @@ Each entry: what was decided, what else was considered, and the trade-off.
 - **Considered:** a server worker with a headless browser.
 - **Trade-off:** free and instant, but limited by the user's device. A queue-based worker is designed for very large designs.
 
-## 9. Yjs for synchronisation (planned)
+## 9. Yjs for synchronisation (document built, network next)
 - **Chosen:** Yjs CRDT over a WebSocket.
 - **Considered:** broadcasting full state, JSON patches, operational transformation.
 - **Trade-off:** a new concept to learn, in return for conflict-free merging, tiny updates and offline support.
