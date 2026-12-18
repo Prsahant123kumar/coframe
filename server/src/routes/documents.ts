@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { closeRoom } from '../collab/rooms';
 import { Asset } from '../models/Asset';
 import { deleteImage } from '../services/storage';
 import { requireAuth } from '../middleware/requireAuth';
@@ -92,6 +93,7 @@ router.delete(
     await Asset.deleteMany({ docId: req.params.id });
     await Permission.deleteMany({ docId: req.params.id });
     await DocumentModel.findByIdAndDelete(req.params.id);
+    closeRoom(req.params.id); // disconnect anyone still editing it
     // Milestone 4+: also delete updates, snapshots, versions and comments here.
     res.status(204).end();
   }),
