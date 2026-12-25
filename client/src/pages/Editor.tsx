@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getDesign, renameDesign, type Design } from '../api/documents';
 import { apiError } from '../api/errors';
+import { useCollab } from '../collab/useCollab';
 import { CanvasStage } from '../editor/CanvasStage';
+import { EndedBanner } from '../editor/EditorBanner';
 import { LeftSidebar } from '../editor/LeftSidebar';
 import { RightPanel } from '../editor/RightPanel';
 import { TopToolbar } from '../editor/TopToolbar';
 import { useEditorUi } from '../editor/useEditorUi';
-import { useElements } from '../editor/useElements';
 
 export default function Editor() {
   const { id } = useParams<{ id: string }>();
@@ -25,11 +26,14 @@ export default function Editor() {
   }, [id]);
 
   useEffect(() => {
-    useElements.getState().reset();
     useEditorUi.getState().select(null);
     useEditorUi.getState().resetView();
     useEditorUi.getState().setCanEdit(false); // unknown role until the design loads
   }, [id]);
+
+  // Connect only after the server has confirmed we may open this design.
+  // (Otherwise someone without access would keep trying to connect in the background.)
+  useCollab(design && design.id === id ? id : undefined);
 
   if (error || !design) {
     return (
@@ -59,6 +63,7 @@ export default function Editor() {
 
   return (
     <div className="flex h-screen flex-col">
+      <EndedBanner />
       <TopToolbar design={design} onRename={onRename} />
       <div className="flex min-h-0 flex-1">
         <LeftSidebar />

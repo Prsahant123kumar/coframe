@@ -1,6 +1,7 @@
 import { ArrowLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { ConnectionStatus } from './ConnectionStatus';
 import { TitleField } from './TitleField';
 import type { Design } from '../api/documents';
 import { useAuth } from '../store/auth';
@@ -64,7 +65,7 @@ export function TopToolbar({
         </button>
         <IconButton label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomIn size={18} /></IconButton>
       </div>
-      <span className="text-sm text-muted">Not saved yet</span>
+      <ConnectionStatus />
       <span
         className="grid size-8 place-items-center rounded-full text-sm font-semibold text-white"
         style={{ background: user?.color }}

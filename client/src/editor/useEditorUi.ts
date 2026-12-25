@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-
+import type { CollabStatus } from '../collab/connection';
 export type SidebarTab = 'templates' | 'elements' | 'text' | 'uploads' | 'images' | 'shapes' | 'backgrounds';
 
 export const MIN_ZOOM = 0.1;
@@ -20,6 +20,10 @@ interface EditorUiState {
 
   canEdit: boolean; // false for viewers: the canvas and panels become read-only
   setCanEdit: (canEdit: boolean) => void;
+  // The live connection to the collaboration server.
+  collabStatus: CollabStatus;
+  collabMessage: string; // why it ended, when it ended
+  setCollab: (status: CollabStatus, message?: string) => void;
   // View: zoom 1 means "page fits the screen". pan is an offset in screen pixels
   // from the centred position.
   zoom: number;
@@ -51,6 +55,9 @@ export const useEditorUi = create<EditorUiState>((set) => ({
   // Read-only until the design has loaded and we know the person's role.
   canEdit: false,
   setCanEdit: (canEdit) => set({ canEdit }),
+  collabStatus: 'connecting',
+  collabMessage: '',
+  setCollab: (collabStatus, collabMessage = '') => set({ collabStatus, collabMessage }),
   zoom: 1,
   pan: { x: 0, y: 0 },
   baseScale: 1,
