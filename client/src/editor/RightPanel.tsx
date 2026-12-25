@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PAGE_SIZE } from './page';
+import { useLiveValue } from './useLiveValue';
 import { ELEMENT_LABELS } from './elements';
 import { useEditorUi } from './useEditorUi';
 import { useElements } from './useElements';
@@ -96,6 +97,7 @@ function NumberField({
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
   const id = useId();
   const [draft, setDraft] = useState(value);
+  const [pickerValue, setPickerValue] = useLiveValue(value);
 
   useEffect(() => {
     setDraft(value);
@@ -120,8 +122,8 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
         <input
           type="color"
           aria-label={`${label} picker`}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+          value={pickerValue}
+          onChange={(e) => setPickerValue(e.target.value, onChange)}
           className="size-9 shrink-0 cursor-pointer rounded-md border border-line bg-bg p-0.5"
         />
         <input
@@ -139,7 +141,26 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
     </div>
   );
 }
-
+function OpacityField({ value, onChange }: { value: number; onChange: (opacity: number) => void }) {
+  const [percent, setPercent] = useLiveValue(Math.round(value * 100));
+  return (
+    <div>
+      <label htmlFor="opacity" className="mb-1 flex justify-between text-xs text-muted">
+        <span>Opacity</span>
+        <span>{percent}%</span>
+      </label>
+      <input
+        id="opacity"
+        type="range"
+        min={0}
+        max={100}
+        value={percent}
+        onChange={(e) => setPercent(Number(e.target.value), (v) => onChange(v / 100))}
+        className="w-full accent-[var(--accent)]"
+      />
+    </div>
+  );
+}
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-6">
@@ -280,21 +301,7 @@ export function RightPanel() {
                 onChange={(fill) => update(selected.id, { fill })}
               />
             )}
-            <div>
-              <label htmlFor="opacity" className="mb-1 flex justify-between text-xs text-muted">
-                <span>Opacity</span>
-                <span>{Math.round(selected.opacity * 100)}%</span>
-              </label>
-              <input
-                id="opacity"
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(selected.opacity * 100)}
-                onChange={(e) => update(selected.id, { opacity: Number(e.target.value) / 100 })}
-                className="w-full accent-[var(--accent)]"
-              />
-            </div>
+            <OpacityField value={selected.opacity} onChange={(opacity) => update(selected.id, { opacity })} />
           </Section>
 
           {selected.type === 'text' && (

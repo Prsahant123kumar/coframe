@@ -26,6 +26,7 @@ Express 4, MongoDB (Mongoose), JWT, multer, zod. Planned: Yjs, WebSocket (ws).
 - M3: properties panel (partial), export (PNG/JPG/PDF), image upload to the server
 - Layer order as fractional keys, first automated tests (Vitest)
 - Design stored in a Yjs document (single user), with 22 tests
+- Throttled continuous controls (opacity, colour) with local drafts
 ## Known issues and gaps
 
 - Properties panel lacks font family, text alignment, border, shadow
