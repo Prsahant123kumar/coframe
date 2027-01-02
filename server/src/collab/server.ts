@@ -3,7 +3,7 @@ import type { Duplex } from 'stream';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { env } from '../config/env';
 import { verifyAccessToken } from '../utils/tokens';
-import { checkDocumentAccess, type AccessCheck } from './access';
+import { checkDocumentAccess, loadPresenceUser, type AccessCheck, type UserLoader } from './access';
 import { handleMessage, joinRoom, leaveRoom } from './rooms';
 
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -11,6 +11,7 @@ const HEARTBEAT_MS = 30_000;
 
 interface Options {
   checkAccess?: AccessCheck; // tests pass a fake
+  getUser?: UserLoader; // tests pass a fake
 }
 
 type AliveSocket = WebSocket & { isAlive?: boolean };
@@ -30,6 +31,7 @@ const toBytes = (data: RawData): Uint8Array => {
 // to an existing HTTP server.
 export function attachCollabServer(server: Server, options: Options = {}) {
   const checkAccess = options.checkAccess ?? checkDocumentAccess;
+  const getUser = options.getUser ?? loadPresenceUser;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
   // Everything about WHO may connect is decided here, before the connection exists.
@@ -57,8 +59,11 @@ export function attachCollabServer(server: Server, options: Options = {}) {
         const role = await checkAccess(userId, docId);
         if (!role) return reject(socket, 403, 'Forbidden');
 
+        const user = await getUser(userId);
+        if (!user) return reject(socket, 401, 'Unauthorized');
+
         wss.handleUpgrade(req, socket, head, (ws: AliveSocket) => {
-          const room = joinRoom(ws, docId, userId, role);
+          const room = joinRoom(ws, docId, userId, role, user);
           ws.isAlive = true;
           ws.on('pong', () => {
             ws.isAlive = true;

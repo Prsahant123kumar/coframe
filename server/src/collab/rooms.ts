@@ -5,19 +5,21 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 import type { Role } from '../models/Permission';
+import { sanitizePresence, type PresenceUser } from './presence';
 
 // One room per open design. A room holds the live Yjs document, the "who is
 // here" (awareness) data, and every connected person.
 
 const MESSAGE_SYNC = 0; // document changes
 const MESSAGE_AWARENESS = 1; // cursors, selections, who is online
-
+const MAX_AWARENESS_BYTES = 64 * 1024;
 const MAX_MESSAGES_PER_SECOND = 200;
 const MAX_AWARENESS_IDS_PER_CONNECTION = 4;
 
 interface Member {
   userId: string;
   role: Role;
+  user: PresenceUser; // name and colour, as the server knows them
   awarenessIds: Set<number>;
   windowStart: number;
   messagesInWindow: number;
@@ -95,11 +97,12 @@ function createRoom(id: string): Room {
   return room;
 }
 
-export function joinRoom(ws: WebSocket, docId: string, userId: string, role: Role): Room {
+export function joinRoom(ws: WebSocket, docId: string, userId: string, role: Role, user: PresenceUser): Room {
   const room = rooms.get(docId) ?? createRoom(docId);
   room.members.set(ws, {
     userId,
     role,
+    user,
     awarenessIds: new Set(),
     windowStart: Date.now(),
     messagesInWindow: 0,
@@ -186,6 +189,7 @@ export function handleMessage(room: Room, ws: WebSocket, data: Uint8Array) {
       if (encoding.length(reply) > 1) send(ws, encoding.toUint8Array(reply)); // a reply to their question
     } else if (type === MESSAGE_AWARENESS) {
       const update = decoding.readVarUint8Array(decoder);
+      if (update.length > MAX_AWARENESS_BYTES) return;
       const ids = awarenessIdsIn(update);
       // Nobody may speak for somebody else's cursor.
       const stolen = ids.some((id) => {
@@ -194,7 +198,11 @@ export function handleMessage(room: Room, ws: WebSocket, data: Uint8Array) {
       });
       const tooMany = new Set([...member.awarenessIds, ...ids]).size > MAX_AWARENESS_IDS_PER_CONNECTION;
       if (stolen || tooMany) return;
-      awarenessProtocol.applyAwarenessUpdate(room.awareness, update, ws);
+      // The server writes the identity; whatever the client claimed is thrown away.
+      const trusted = awarenessProtocol.modifyAwarenessUpdate(update, (state: unknown) =>
+        sanitizePresence(state, member.user),
+      );
+      awarenessProtocol.applyAwarenessUpdate(room.awareness, trusted, ws);
     }
     // Any other message type is ignored.
   } catch {

@@ -1,5 +1,6 @@
 import { ArrowLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PresenceAvatars } from './PresenceAvatars';
 import { Link } from 'react-router-dom';
 import { ConnectionStatus } from './ConnectionStatus';
 import { TitleField } from './TitleField';
@@ -66,6 +67,7 @@ export function TopToolbar({
         <IconButton label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomIn size={18} /></IconButton>
       </div>
       <ConnectionStatus />
+      <PresenceAvatars />
       <span
         className="grid size-8 place-items-center rounded-full text-sm font-semibold text-white"
         style={{ background: user?.color }}

@@ -14,14 +14,18 @@ import { closeRoom, disconnectUser, peekRoom } from './rooms';
 // Who may do what. Any design id works; only the person matters here.
 const USERS: Record<string, Role> = { alice: 'owner', bob: 'editor', vic: 'viewer' };
 const fakeAccess = async (userId: string) => USERS[userId] ?? null;
-
+const fakeUser = async (id: string) => ({
+  id,
+  name: id.charAt(0).toUpperCase() + id.slice(1),
+  color: '#2f54eb',
+});
 let server: http.Server;
 let collab: { close: () => void };
 let port: number;
 
 beforeAll(async () => {
   server = http.createServer();
-  collab = attachCollabServer(server, { checkAccess: fakeAccess });
+  collab = attachCollabServer(server, { checkAccess: fakeAccess, getUser: fakeUser });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   port = (server.address() as AddressInfo).port;
 });
@@ -303,5 +307,63 @@ describe('ending access', () => {
     expect(await bob.closed).toBe(4000);
     expect(await alice.closed).toBe(4000);
     expect(peekRoom(room)).toBeUndefined();
+  });
+});
+describe('presence identity', () => {
+  type Client = ReturnType<typeof connect>;
+  const seen = (viewer: Client, who: Client) => viewer.provider.awareness.getStates().get(who.doc.clientID);
+  async function pair(first = 'alice', second = 'bob') {
+    const room = newRoom();
+    const a = connect(first, room);
+    const b = connect(second, room);
+    await until(() => a.provider.synced && b.provider.synced);
+    return { a, b };
+  }
+
+  it('a client cannot pose as someone else', async () => {
+    const { a, b } = await pair();
+    a.provider.awareness.setLocalStateField('user', { id: 'bob', name: 'Definitely Bob', color: '#000000' });
+    await until(() => seen(b, a) !== undefined);
+    expect(seen(b, a)?.user).toEqual({ id: 'alice', name: 'Alice', color: '#2f54eb' });
+  });
+
+  it('a person appears as soon as they set any field', async () => {
+    const { a, b } = await pair();
+    a.provider.awareness.setLocalStateField('cursor', null);
+    await until(() => seen(b, a)?.user?.name === 'Alice');
+  });
+
+  it('a newcomer sees who is already here', async () => {
+    const room = newRoom();
+    const a = connect('alice', room);
+    a.provider.awareness.setLocalStateField('cursor', null);
+    await until(() => peekRoom(room)?.awareness.getStates().has(a.doc.clientID) === true);
+    const b = connect('bob', room);
+    await until(() => seen(b, a)?.user?.name === 'Alice');
+  });
+
+  it('viewers show up too', async () => {
+    const { a, b: viewer } = await pair('alice', 'vic');
+    viewer.provider.awareness.setLocalStateField('cursor', null);
+    await until(() => seen(a, viewer)?.user?.name === 'Vic');
+  });
+
+  it('cursor and selection pass through, other fields do not', async () => {
+    const { a, b } = await pair();
+    a.provider.awareness.setLocalState({ cursor: { x: 5, y: 6 }, selection: ['one'], junk: 'no' });
+    await until(() => seen(b, a) !== undefined);
+    expect(seen(b, a)).toEqual({
+      user: { id: 'alice', name: 'Alice', color: '#2f54eb' },
+      cursor: { x: 5, y: 6 },
+      selection: ['one'],
+    });
+  });
+
+  it('a badly shaped cursor and selection are cleaned', async () => {
+    const { a, b } = await pair();
+    a.provider.awareness.setLocalState({ cursor: { x: 'left' }, selection: ['ok', 42] });
+    await until(() => seen(b, a) !== undefined);
+    expect(seen(b, a)?.cursor).toBeUndefined();
+    expect(seen(b, a)?.selection).toEqual(['ok']);
   });
 });
